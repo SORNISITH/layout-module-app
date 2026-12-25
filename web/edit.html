@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout editor</title>
+<link rel="icon" href="data:,">
+<style>{{.CSS}}</style>
+</head>
+<body>
+<header>
+<h1>Layout</h1>
+<select id="page" aria-label="Page"></select>
+<button type="button" id="new">New page</button>
+<span class="set" role="group" aria-label="Screen"><button type="button" data-screen="1440">Desktop</button><button type="button" data-screen="820">Tablet</button><button type="button" data-screen="390">Phone</button></span>
+<span class="set" role="group" aria-label="Zoom"><button type="button" id="out" aria-label="Smaller">−</button><button type="button" id="fit" title="Fit in the window">100%</button><button type="button" id="in" aria-label="Bigger">+</button></span>
+<span class="set"><button type="button" id="undo" title="Ctrl+Z">Undo</button><button type="button" id="redo" title="Ctrl+Shift+Z">Redo</button></span>
+<p id="state" role="status"></p>
+<a id="open" target="_blank" rel="noopener">Open page</a>
+<button type="button" id="save" class="main" title="Ctrl+S">Save</button>
+</header>
+<nav aria-label="Components">
+<h2>Components</h2>
+<input id="find" type="search" placeholder="Find" aria-label="Find a component">
+<div id="list"></div>
+<form id="other"><input name="ui" placeholder="/other/address" aria-label="Other address" pattern="/.*" required><button>Add</button></form>
+</nav>
+<main id="stage"><div id="sheet"><div id="board"></div></div><p id="empty">Drag a component here.</p></main>
+<aside aria-label="Settings">
+<form id="card" hidden>
+<h2>Card</h2>
+<label>Address <input name="ui"></label>
+<div class="two"><label>Column <input name="col" type="number" min="1"></label><label>Row <input name="row" type="number" min="1"></label></div>
+<div class="two"><label>Width <input name="width" type="number" min="1"></label><label>Height <input name="rows" type="number" min="1"></label></div>
+<label>Name for screen readers <input name="title"></label>
+<label>CSS for this card <textarea name="css" rows="3" spellcheck="false" placeholder=".toolbar{display:none}"></textarea></label>
+<div class="row"><button type="button" id="natural">Fit to content</button><button type="button" id="remove" class="bad">Remove</button></div>
+</form>
+<form id="grid">
+<h2>Page</h2>
+<label>Title <input name="title"></label>
+<div class="two"><label>Columns <input name="columns" type="number" min="1" max="24"></label><label>Grid row, px <input name="rowHeight" type="number" min="4" max="80"></label></div>
+<label class="check"><input name="lines" type="checkbox" checked> Show the grid</label>
+<div class="row"><button type="button" id="drop" class="bad">Delete page</button></div>
+</form>
+<form id="theme">
+<h2>Theme</h2>
+<label>Colors <select name="name"></select></label>
+<div class="two"><label>Main <input name="primary" type="color"></label><label>Text <input name="text" type="color"></label></div>
+<div class="two"><label>Background <input name="bg" type="color"></label><label>Card <input name="panel" type="color"></label></div>
+<div class="two"><label>Gap, px <input name="gap" type="number" min="0" max="80"></label><label>Corners, px <input name="round" type="number" min="0" max="40"></label></div>
+<div class="row"><button type="button" id="plain">Clear own values</button></div>
+</form>
+</aside>
+<dialog id="ask" aria-labelledby="ask-title"><form method="dialog">
+<h2 id="ask-title">New page</h2>
+<label>Address <input name="path" list="paths" placeholder="/home" pattern="/[^:*?#\s]*" required autocomplete="off"></label><datalist id="paths"></datalist>
+<p>The address of a component keeps that component on the page, and you add others beside it.</p>
+<div class="row"><button type="submit" value="ok" class="main">Create</button><button type="submit" value="" formnovalidate>Cancel</button></div>
+</form></dialog>
+<script type="module">const data = {{.Data}};
+{{.JS}}</script>
+</body>
+</html>
