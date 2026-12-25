@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/SORNISITH/layout-ui v0.2.0
-	github.com/SORNISITH/theme-ui v0.2.0
+	github.com/SORNISITH/theme-ui v0.2.1
 	github.com/gin-gonic/gin v1.12.0
 )
 
