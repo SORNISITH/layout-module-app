@@ -103,17 +103,30 @@ function content() {
   }
   return JSON.stringify({ theme: doc.theme, themeCSS: doc.themeCSS, css: ownCSS, pages });
 }
+// Hot reload: the file was changed by hand, or the app started again.
+let live = data.live, saving = false, told = '';
+setInterval(async () => {
+  if (document.hidden || saving || drag) return;
+  const was = live;
+  try {
+    const r = await fetch(here + '/version'), now = await r.text();
+    if (!r.ok || saving || drag || live !== was || now === live) return;
+    if (content() === saved) location.reload();
+    else if (told !== now) { told = now; say('The file or the app changed. Save, or reload this page.', 'bad'); }
+  } catch { /* the app is starting again */ }
+}, 700);
 async function save() {
+  if (saving) return;
   document.activeElement?.blur();
   const body = content();
-  $('save').disabled = true; say('Saving…');
+  saving = true; $('save').disabled = true; say('Saving…');
   try {
     const r = await fetch(here, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...JSON.parse(body), version }) });
     const answer = await r.json().catch(() => ({ error: 'The server says ' + r.status }));
     if (!r.ok) throw new Error(answer.error);
-    version = answer.version; saved = body; say('Saved', 'good');
+    version = answer.version; live = answer.live; saved = body; say('Saved', 'good');
   } catch (e) { say(e.message, 'bad'); }
-  buttons();
+  saving = false; buttons();
 }
 addEventListener('beforeunload', e => { if (content() !== saved) e.preventDefault(); });
 
@@ -214,7 +227,7 @@ function natural(id, high, always) {
   if (!i || drag || screen < small && !always || !always && !plan && !(fresh.get(id) > Date.now())) return;
   const m = measure(), css = /^[\d.]+[a-z%]+$/.test(i.height || '') && i.height;
   if (css) { const probe = Object.assign(document.createElement('div'), { style: 'position:absolute;height:' + css }); document.body.append(probe); high = probe.offsetHeight; probe.remove(); }
-  else if (i.height !== 'full' && !always) high = Math.min(high, 900);
+  else if ((i.height !== 'full' || !plan) && !always) high = Math.min(high, 900);
   const rows = Math.max(2, Math.ceil((high + m.gap) / m.py));
   if (rows === i.rows) return;
   const clean = plan && content() === saved; // showing a page is not a change
@@ -231,11 +244,16 @@ function add(ui, spot) {
   if (!page()) { say('Make a new page first.', 'bad'); return null; }
   if (ui === path) ui = 'self';
   if (ui === 'self' && page().items.some(i => i.ui === 'self')) { say('This component is already on the page.', 'bad'); return null; }
-  const p = page(), i = { id: ++last, ui, width: Math.min(Math.max(1, Math.round(p.columns / 2)), p.columns), rows: 16, col: 1, row: Math.max(1, ...p.items.map(o => o.row + o.rows)), ...spot };
+  const p = page(), i = { id: ++last, ui, width: Math.min(Math.max(1, Math.round(p.columns / 2)), p.columns), rows: 16, height: 'full', col: 1, row: Math.max(1, ...p.items.map(o => o.row + o.rows)), ...spot };
   p.items.push(i);
   return i;
 }
 function addNow(ui) {
+  if (ui.includes('/:')) {
+    const box = $('other').ui, from = ui.indexOf('/:') + 1, to = ui.indexOf('/', from);
+    box.value = ui; box.focus(); box.setSelectionRange(from, to < 0 ? ui.length : to);
+    return say('Write the value for ' + ui.slice(from, to < 0 ? undefined : to) + ', then Add.');
+  }
   const i = add(ui); if (!i) return;
   chosen = i.id; fresh.set(i.id, Date.now() + 3000); commit();
   cards.get(i.id).scrollIntoView({ block: 'nearest' }); cards.get(i.id).focus({ preventScroll: true });
@@ -272,6 +290,8 @@ addEventListener('pointermove', e => {
   else change(i, edge, dc, dr, m.n);
   push(i); draw();
 });
+// sized: a card that was made lower keeps this height and scrolls.
+function sized(i, before) { if (i.rows < before && i.height === 'full') delete i.height; }
 function change(i, edge, dc, dr, n) {
   if (edge.includes('e')) i.width = clamp(i.width + dc, 1, n - i.col + 1);
   if (edge.includes('s')) i.rows = clamp(i.rows + dr, 1, 900);
@@ -303,6 +323,7 @@ function cancel() {
 }
 addEventListener('pointerup', () => {
   const d = stop(); if (!d) return;
+  if (!d.list) sized(page().items.find(i => i.id === d.id), d.start.rows);
   if (!d.list) { if (JSON.stringify(places()) !== JSON.stringify(d.old)) { fresh.delete(d.id); commit(); } return; }
   if (d.on) quiet = Date.now() + 50;
   if (d.on && d.id) { chosen = d.id; fresh.set(d.id, Date.now() + 3000); commit(); cards.get(d.id)?.focus({ preventScroll: true }); }
@@ -326,7 +347,7 @@ addEventListener('keydown', e => {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!step || screen < small || !focused) return;
   e.preventDefault(); fresh.delete(i.id);
-  if (e.shiftKey) change(i, 'se', ...step, page().columns);
+  if (e.shiftKey) { const before = i.rows; change(i, 'se', ...step, page().columns); sized(i, before); }
   else { i.col = clamp(i.col + step[0], 1, page().columns - i.width + 1); i.row = clamp(i.row + step[1], 1, 4000); }
   push(i); commit();
 });
@@ -339,7 +360,7 @@ function drawForms() {
   f.hidden = !i;
   if (i) {
     for (const key of ['col', 'row', 'width', 'rows', 'css']) set(f, key, i[key]);
-    set(f.elements, 'title', i.title); set(f, 'ui', nameOf(i)); f.ui.disabled = i.ui === 'self';
+    set(f.elements, 'title', i.title); set(f, 'ui', nameOf(i)); f.ui.disabled = i.ui === 'self'; f.grow.checked = i.height === 'full';
   }
   const g = $('grid').elements;
   set(g, 'title', p.title); set(g, 'columns', p.columns); set(g, 'rowHeight', Math.round(measure().rh));
@@ -350,9 +371,11 @@ $('card').addEventListener('change', e => {
   if (name === 'ui') {
     if (!/^\/(?![\/\\])/.test(value)) { draw(); return say('The address starts with one /', 'bad'); }
     i.ui = value; fresh.set(i.id, Date.now() + 3000);
-  } else if (name === 'title' || name === 'css') { if (value) i[name] = value; else delete i[name]; }
+  } else if (name === 'grow') { if (e.target.checked) i.height = 'full'; else delete i.height; }
+  else if (name === 'title' || name === 'css') { if (value) i[name] = value; else delete i[name]; }
   else {
-    i[name] = number; fresh.delete(i.id);
+    const before = i.rows;
+    i[name] = number; fresh.delete(i.id); sized(i, before);
     i.col = Math.min(i.col, n); i.width = name === 'col' ? Math.min(i.width, n - i.col + 1) : Math.min(i.width, n); i.col = Math.min(i.col, n - i.width + 1);
     push(i);
   }
@@ -452,7 +475,7 @@ function listComponents() {
 }
 $('find').oninput = listComponents;
 $('list').addEventListener('pointerdown', e => {
-  const b = e.target.closest('button'); if (!b || e.button || e.pointerType === 'touch' || screen < small) return;
+  const b = e.target.closest('button'); if (!b || e.button || b.textContent.includes('/:') || e.pointerType === 'touch' || screen < small) return;
   e.preventDefault(); drag = { list: b.textContent, id: 0, x: e.clientX, y: e.clientY, old: page() ? places() : [] };
 });
 $('list').addEventListener('click', e => { const b = e.target.closest('button'); if (b && Date.now() > quiet) addNow(b.textContent); });
@@ -462,7 +485,7 @@ $('other').addEventListener('submit', e => { e.preventDefault(); addNow(e.target
 
 $('page').onchange = e => { const key = e.target.value; at++; past.length = at; openPage(key); };
 $('new').onclick = () => { $('ask').querySelector('form').reset(); $('ask').returnValue = ''; $('ask').showModal(); };
-$('paths').append(...(data.components || []).map(c => new Option(c.path)));
+$('paths').append(...(data.components || []).filter(c => !c.path.includes('/:')).map(c => new Option(c.path)));
 $('ask').addEventListener('close', () => {
   const key = $('ask').querySelector('[name=path]').value.trim(); if ($('ask').returnValue !== 'ok' || !key) return;
   if (key in doc.pages) { return openAfter(key, 'This page is already here.'); }

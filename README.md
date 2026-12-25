@@ -12,12 +12,12 @@ layout := layoutui.New(layoutui.Config{Router: router, File: "layout.config"}) /
 err := layout.Init()
 
 err = layoutmoduleapp.New(layoutmoduleapp.Config{
-	Router: router, Layout: layout, Dev: os.Getenv("LAYOUT_DEV") == "1",
+	Router: router, Layout: layout, Dev: true, // GIN_MODE=release: no editor
 }).Init()
 ```
 
 ```bash
-LAYOUT_DEV=1 go run .     # open /layout-dev, save, then put layout.config in git
+go run .     # open /layout-dev, save, then put layout.config in git
 ```
 
 ### Config
@@ -26,10 +26,26 @@ LAYOUT_DEV=1 go run .     # open /layout-dev, save, then put layout.config in gi
 | --- | --- | --- |
 | `Router` | `gin.IRouter` | required, the main router |
 | `Layout` | `*layoutui.Module` | required, with `File` |
-| `Dev` | `bool` | `false`: no route at all |
+| `Dev` | `bool` | `false`: no route at all; the same with `GIN_MODE=release` |
 | `Prefix` | `string` | `"/layout-dev"` |
 | `UI` | `[]string` | none; more addresses for the list, like `/khqr/demo` |
 | `Allow` | `func(c *gin.Context) bool` | only a browser on this computer |
+
+### Theme for all pages
+
+```go
+layout := layoutui.New(layoutui.Config{Router: router, File: "layout.config"})
+err := themeui.New(themeui.Config{Router: router, CSS: layout.ThemeCSS}).Init()
+err = layout.Init()
+```
+
+### Hot reload
+
+| Change | What happens |
+| --- | --- |
+| Save in the editor | open pages of the layout reload |
+| `layout.config` by hand | the pages and the editor reload; unsaved work in the editor stays |
+| Code, with `air` or another watcher | they reload when the app is back |
 
 ## Use
 
@@ -38,6 +54,8 @@ LAYOUT_DEV=1 go run .     # open /layout-dev, save, then put layout.config in gi
 | Add a component | drag it from the list, or click it |
 | Move | drag, or arrow keys; it snaps to the grid, cards below move down |
 | Size | drag a corner or side, or `Shift` + arrow keys; "Fit to content" for the height |
+| No scrolling in a card | "Grow with the content": cards below move down; off when you make the card lower |
+| Address with a value | click `/card/:id`, write the value, Add |
 | Put others beside a component | New page with the address of that component |
 | Remove | `Delete` |
 | Undo, redo, save | `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+S` |
@@ -76,12 +94,9 @@ layoutmoduleapp.Config{Allow: isAdmin} // other computers too, only for people y
 | Method | Path | Returns |
 | --- | --- | --- |
 | `GET` | `/layout-dev` | the editor |
-| `POST` | `/layout-dev` | `{"version": "..."}`; `409` if the file was changed by somebody else |
+| `GET` | `/layout-dev/version` | text, changes with the file and with every start |
+| `POST` | `/layout-dev` | `{"version": "...", "live": "..."}`; `409` if the file was changed by somebody else |
 
 ## Limits
 
-- Never set `Dev` online: the editor writes a file on the server.
-- Found alone: `GET` addresses without `:id`. Write others in "Other address" or in `Config.UI`.
-- A card higher than its place scrolls inside.
-- The theme is for the pages of the layout; for all other pages use `theme-ui`.
-- After you change `layout.config` by hand, restart the app.
+- `Allow` for other people: they can write `layout.config`, only for people you trust.

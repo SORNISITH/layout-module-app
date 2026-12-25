@@ -4,7 +4,7 @@
 //	err := layout.Init()
 //	err = layoutmoduleapp.New(layoutmoduleapp.Config{Router: r, Layout: layout, Dev: true}).Init()
 //
-// Routes: GET /layout-dev  POST /layout-dev
+// Routes: GET /layout-dev  POST /layout-dev  GET /layout-dev/version
 // Custom: Config{Prefix: "/design", UI: []string{"/khqr/demo"}}
 package layoutmoduleapp
 
@@ -40,7 +40,7 @@ var pageTemplate = template.Must(template.New("edit").Parse(pageHTML))
 type Config struct {
 	Router gin.IRouter               // required, the main router (*gin.Engine)
 	Layout *layoutui.Module          // required, with File
-	Dev    bool                      // os.Getenv("LAYOUT_DEV") == "1"; false (default) = no route at all
+	Dev    bool                      // true; false (default) or GIN_MODE=release = no route at all
 	Prefix string                    // "/layout-dev" (default)
 	UI     []string                  // []string{"/khqr/demo"}, addresses that are not found alone
 	Allow  func(c *gin.Context) bool // who can edit; this computer only (default)
@@ -49,7 +49,7 @@ type Config struct {
 // Component [Public]: one page of the app that can be a card.
 type Component struct {
 	Module string `json:"module"` // "pay-ui"
-	Path   string `json:"path"`   // "/billing"
+	Path   string `json:"path"`   // "/billing", "/card/:id"
 	UI     bool   `json:"ui"`     // from a module with the name *-ui
 }
 
@@ -70,10 +70,10 @@ func New(config Config) *Module {
 	return &Module{config: config}
 }
 
-// Init [Public]: mounts the editor if Dev is true.
+// Init [Public]: mounts the editor if Dev is true and gin is not in release mode.
 func (m *Module) Init() error {
 	c := m.config
-	if !c.Dev {
+	if !c.Dev || gin.Mode() == gin.ReleaseMode {
 		return nil
 	}
 	engine, ok := c.Router.(interface{ Routes() gin.RoutesInfo })
@@ -88,6 +88,8 @@ func (m *Module) Init() error {
 	}
 	c.Router.GET(c.Prefix, guard, m.handlePage)
 	c.Router.POST(c.Prefix, guard, m.handleSave)
+	c.Router.GET(c.Prefix+"/version", guard, m.handleVersion)
+	c.Layout.Watch(c.Prefix + "/version")
 	return nil
 }
 
@@ -115,7 +117,7 @@ func (m *Module) Components() []Component {
 	for _, route := range m.routes() {
 		module, ui := moduleOf(route.Handler)
 		last := path.Base(route.Path)
-		if route.Method != http.MethodGet || strings.ContainsAny(route.Path, ":*") || strings.Contains(last, ".") || route.Path == m.config.Prefix ||
+		if route.Method != http.MethodGet || strings.Contains(route.Path, "*") || strings.Contains(last, ".") || last == ":file" || route.Path == m.config.Prefix || route.Path == m.config.Prefix+"/version" ||
 			module == "layout-ui" || !ui && strings.HasPrefix(route.Path, "/api/") {
 			continue
 		}
@@ -164,7 +166,7 @@ func (m *Module) handlePage(c *gin.Context) {
 	}
 	var out bytes.Buffer
 	if err := pageTemplate.Execute(&out, gin.H{"CSS": template.CSS(pageCSS), "JS": template.JS(pageJS), "Data": gin.H{
-		"layout": layout, "code": m.config.Layout.Pages(), "components": m.Components(), "themes": looks, "css": m.config.Layout.CSS(), "cardCSS": layoutui.CardCSS,
+		"live": m.config.Layout.Version(), "layout": layout, "code": m.config.Layout.Pages(), "components": m.Components(), "themes": looks, "css": m.config.Layout.CSS(), "cardCSS": layoutui.CardCSS,
 	}}); err != nil {
 		c.String(http.StatusInternalServerError, "%v", err)
 		return
@@ -190,6 +192,12 @@ func (m *Module) handleSave(c *gin.Context) {
 	case err != nil:
 		c.JSON(http.StatusBadRequest, gin.H{"error": strings.TrimPrefix(err.Error(), "layout-ui: ")})
 	default:
-		c.JSON(http.StatusOK, gin.H{"version": version})
+		c.JSON(http.StatusOK, gin.H{"version": version, "live": m.config.Layout.Version()})
 	}
+}
+
+// handleVersion [Route]: GET /layout-dev/version
+func (m *Module) handleVersion(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	c.String(http.StatusOK, "%s", m.config.Layout.Version())
 }

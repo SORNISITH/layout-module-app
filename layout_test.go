@@ -53,7 +53,7 @@ func do(r *gin.Engine, method, body string, header ...string) *httptest.Response
 func TestEditor(t *testing.T) {
 	m, r, file := app(t, Config{Dev: true, UI: []string{"/khqr/demo"}})
 	found := m.Components()
-	if len(found) != 2 || found[0].Path != "/khqr/demo" || found[1].Path != "/billing" {
+	if len(found) != 3 || found[0].Path != "/khqr/demo" || found[1].Path != "/billing" || found[2].Path != "/billing/:id" {
 		t.Error(found)
 	}
 	if w := do(r, "GET", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"path":"/billing"`) || !strings.Contains(w.Body.String(), "gruvbox-dark") {
@@ -70,6 +70,13 @@ func TestEditor(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest("GET", "/home", nil))
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `data-ui="/billing"`) {
 		t.Error("not shown: ", w.Code)
+	}
+	w = httptest.NewRecorder()
+	q := httptest.NewRequest("GET", "http://127.0.0.1/layout-dev/version", nil)
+	q.RemoteAddr = "127.0.0.1:5000"
+	r.ServeHTTP(w, q)
+	if w.Code != 200 || w.Body.String() != m.config.Layout.Version() {
+		t.Error("version: ", w.Code, w.Body)
 	}
 	for body, code := range map[string]int{page: 409, `{"pagez":{}}`: 400, `no`: 400} {
 		if w := do(r, "POST", body); w.Code != code {
@@ -94,6 +101,13 @@ func TestOnlyTheDeveloper(t *testing.T) {
 	if w := do(r, "GET", ""); w.Code != 404 {
 		t.Error("without Dev = ", w.Code)
 	}
+	gin.SetMode(gin.ReleaseMode)
+	defer gin.SetMode(gin.TestMode)
+	r = gin.New()
+	if err := New(Config{Router: r, Layout: layoutui.New(layoutui.Config{}), Dev: true}).Init(); err != nil || len(r.Routes()) != 0 {
+		t.Error("the editor is there in release mode: ", err)
+	}
+	gin.SetMode(gin.TestMode)
 	if New(Config{Dev: true}).Init() == nil {
 		t.Error("accepted no router")
 	}
