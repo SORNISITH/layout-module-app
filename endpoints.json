@@ -1,3 +1,4 @@
 [
-  {"method": "GET", "path": "/layout-dev", "label": "Editor", "description": "Drag and drop editor for layout.config.", "expect_status": 200, "expect_body": "Layout editor"}
+  {"method": "GET", "path": "/layout-dev", "label": "Editor", "description": "Moves the parts of a real page.", "expect_status": 200, "expect_body": "Layout editor"},
+  {"method": "GET", "path": "/layout-dev/cards", "label": "Cards and theme", "description": "Places pages as cards, chooses the theme.", "expect_status": 200, "expect_body": "Layout editor"}
 ]

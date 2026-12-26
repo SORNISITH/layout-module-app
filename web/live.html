@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout editor</title>
+<link rel="icon" href="data:,">
+<style>{{.CSS}}
+#stage{overflow:hidden}#view{position:absolute;left:50%;top:12px;transform-origin:0 0;border:0;background:#fff}
+#tree{display:grid;gap:1px}#tree button{display:flex;gap:6px;align-items:center;text-align:left;border:0;border-left:3px solid transparent;padding:5px 8px;font-weight:400;overflow-wrap:anywhere}#tree button:hover{background:var(--head)}#tree [aria-current=true]{border-color:var(--primary);background:var(--head);font-weight:600}#tree [data-off]{opacity:.5;text-decoration:line-through}#tree [data-in]{padding-left:22px}
+#where{width:11rem}aside p{color:var(--muted)}aside>p{padding:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>Layout</h1>
+<select id="page" aria-label="Page"></select>
+<input id="where" aria-label="Address to show" title="The address to show, press Enter">
+<span class="set" role="group" aria-label="Screen"><button type="button" data-screen="1440">Desktop</button><button type="button" data-screen="820">Tablet</button><button type="button" data-screen="390">Phone</button></span>
+<span class="set"><button type="button" id="undo" title="Ctrl+Z">Undo</button><button type="button" id="redo" title="Ctrl+Shift+Z">Redo</button></span>
+<a id="cards">Cards and theme</a>
+<p id="state" role="status"></p>
+<a id="open" target="_blank" rel="noopener">Open page</a>
+<button type="button" id="save" class="main" title="Ctrl+S">Save</button>
+</header>
+<nav aria-label="Components">
+<h2>On this page</h2>
+<div id="tree"></div>
+<h2>Add from other pages</h2>
+<input id="find" type="search" placeholder="Find" aria-label="Find a component">
+<div id="list"></div>
+</nav>
+<main id="stage"><iframe id="view" title="Page"></iframe></main>
+<aside aria-label="Settings">
+<p id="none">Click a part of the page and drag it. Double-click to choose what is inside it.</p>
+<form id="part" hidden>
+<h2 id="name"></h2>
+<label id="l_side">Place <select name="side"><option value="">In the page</option><option value="left">Left side</option><option value="right">Right side</option></select></label>
+<label id="l_width">Width, 1 to 12 <input name="width" type="number" min="1" max="12"></label>
+<label id="l_push" class="check"><input name="push" type="checkbox"> To the right end</label>
+<label id="l_height">Height <input name="height" placeholder="as high as needed, or 36rem"></label>
+<label class="check" id="l_only"><input name="only" type="checkbox"> Only on this page</label>
+<div class="row"><button type="button" id="before">Earlier</button><button type="button" id="after">Later</button></div>
+<div class="row"><button type="button" id="hide" class="bad"></button><button type="button" id="reset" title="Back to the order of the module">Reset the group</button></div>
+</form>
+</aside>
+<script>const DATA = {{.Data}};</script>
+<script type="module">{{.JS}}</script>
+</body>
+</html>

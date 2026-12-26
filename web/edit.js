@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id), board = $('board'), stage = $('stage');
-const mark = 'nz-card', here = location.pathname, small = 960;
+const mark = 'nz-card', here = location.pathname.replace(/\/cards\/?$/, ''), small = 960;
+document.getElementById('parts').href = here;
 const doc = { theme: data.layout.theme || {}, themeCSS: data.layout.themeCSS || '', pages: {} };
 const inFile = new Set(Object.keys(data.layout.pages || {})), ownCSS = data.layout.css || '';
 let version = data.layout.version, path = '', chosen = 0, screen = 1440, zoom = 1, saved, last = 0;
@@ -64,7 +65,7 @@ function openPage(next) {
   plan = path ? planOf(page()) : null;
   if (plan) followPlan();
   if (clean) saved = content();
-  history.replaceState(null, '', path ? '#' + path : here);
+  history.replaceState(null, '', path ? '#' + path : location.pathname);
   draw(); fitZoom(); remember();
   if (plan && !inFile.has(path)) say('This page comes from your Go code. Save puts it in the file.');
 }
@@ -101,7 +102,7 @@ function content() {
     p.items.forEach(i => { delete i.id; delete i.placed; });
     pages[key] = p;
   }
-  return JSON.stringify({ theme: doc.theme, themeCSS: doc.themeCSS, css: ownCSS, pages });
+  return JSON.stringify({ theme: doc.theme, themeCSS: doc.themeCSS, css: ownCSS, parts: data.layout.parts, pages });
 }
 // Hot reload: the file was changed by hand, or the app started again.
 let live = data.live, saving = false, told = '';

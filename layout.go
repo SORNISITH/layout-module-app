@@ -4,7 +4,7 @@
 //	err := layout.Init()
 //	err = layoutmoduleapp.New(layoutmoduleapp.Config{Router: r, Layout: layout, Dev: true}).Init()
 //
-// Routes: GET /layout-dev  POST /layout-dev  GET /layout-dev/version
+// Routes: GET /layout-dev  GET /layout-dev/cards  POST /layout-dev  POST /layout-dev/preview  GET /layout-dev/version
 // Custom: Config{Prefix: "/design", UI: []string{"/khqr/demo"}}
 package layoutmoduleapp
 
@@ -28,13 +28,22 @@ import (
 //go:embed web/edit.html
 var pageHTML string
 
+//go:embed web/live.html
+var liveHTML string
+
+//go:embed web/live.js
+var liveJS string
+
 //go:embed web/edit.css
 var pageCSS string
 
 //go:embed web/edit.js
 var pageJS string
 
-var pageTemplate = template.Must(template.New("edit").Parse(pageHTML))
+var (
+	pageTemplate = template.Must(template.New("edit").Parse(pageHTML))
+	liveTemplate = template.Must(template.New("live").Parse(liveHTML))
+)
 
 // Config [Public]: settings.
 type Config struct {
@@ -86,7 +95,9 @@ func (m *Module) Init() error {
 			g.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "the layout editor is only for the developer"})
 		}
 	}
-	c.Router.GET(c.Prefix, guard, m.handlePage)
+	c.Router.GET(c.Prefix, guard, m.handleLive)
+	c.Router.GET(c.Prefix+"/cards", guard, m.handlePage)
+	c.Router.POST(c.Prefix+"/preview", guard, m.handlePreview)
 	c.Router.POST(c.Prefix, guard, m.handleSave)
 	c.Router.GET(c.Prefix+"/version", guard, m.handleVersion)
 	c.Layout.Watch(c.Prefix + "/version")
@@ -117,7 +128,7 @@ func (m *Module) Components() []Component {
 	for _, route := range m.routes() {
 		module, ui := moduleOf(route.Handler)
 		last := path.Base(route.Path)
-		if route.Method != http.MethodGet || strings.Contains(route.Path, "*") || strings.Contains(last, ".") || last == ":file" || route.Path == m.config.Prefix || route.Path == m.config.Prefix+"/version" ||
+		if route.Method != http.MethodGet || strings.Contains(route.Path, "*") || strings.Contains(last, ".") || last == ":file" || route.Path == m.config.Prefix || strings.HasPrefix(route.Path, m.config.Prefix+"/") ||
 			module == "layout-ui" || !ui && strings.HasPrefix(route.Path, "/api/") {
 			continue
 		}
@@ -149,7 +160,49 @@ func moduleOf(handler string) (name string, ui bool) {
 	return parts[len(parts)-1], false
 }
 
-// handlePage [Route]: GET /layout-dev
+// handleLive [Route]: GET /layout-dev
+func (m *Module) handleLive(c *gin.Context) {
+	layout, err := m.config.Layout.Layout()
+	if err != nil {
+		c.String(http.StatusInternalServerError, "%v", err)
+		return
+	}
+	show(c, liveTemplate, gin.H{"CSS": template.CSS(pageCSS), "JS": template.JS(liveJS), "Data": gin.H{
+		"live": m.config.Layout.Version(), "layout": layout, "code": m.config.Layout.Parts(), "grids": m.config.Layout.Pages(), "components": m.Components(), "cardCSS": layoutui.CardCSS, "edit": layoutui.EditQuery,
+	}})
+}
+
+// handlePreview [Route]: POST /layout-dev/preview
+func (m *Module) handlePreview(c *gin.Context) {
+	var in struct {
+		Path  string                     `json:"path"`
+		Parts map[string][]layoutui.Part `json:"parts"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)).Decode(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	css, cards, err := m.config.Layout.Preview(in.Path, in.Parts)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": strings.TrimPrefix(err.Error(), "layout-ui: ")})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"css": css, "cards": cards})
+}
+
+// show [Private]: sends one of the two editors.
+func show(c *gin.Context, page *template.Template, data gin.H) {
+	var out bytes.Buffer
+	if err := page.Execute(&out, data); err != nil {
+		c.String(http.StatusInternalServerError, "%v", err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.Header("Content-Security-Policy", "frame-ancestors 'self'")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", out.Bytes())
+}
+
+// handlePage [Route]: GET /layout-dev/cards
 func (m *Module) handlePage(c *gin.Context) {
 	layout, err := m.config.Layout.Layout()
 	if err != nil {
@@ -164,16 +217,9 @@ func (m *Module) handlePage(c *gin.Context) {
 	for i, theme := range themeui.Themes {
 		looks[i] = look{theme.Name, theme.RootCSS()}
 	}
-	var out bytes.Buffer
-	if err := pageTemplate.Execute(&out, gin.H{"CSS": template.CSS(pageCSS), "JS": template.JS(pageJS), "Data": gin.H{
+	show(c, pageTemplate, gin.H{"CSS": template.CSS(pageCSS), "JS": template.JS(pageJS), "Data": gin.H{
 		"live": m.config.Layout.Version(), "layout": layout, "code": m.config.Layout.Pages(), "components": m.Components(), "themes": looks, "css": m.config.Layout.CSS(), "cardCSS": layoutui.CardCSS,
-	}}); err != nil {
-		c.String(http.StatusInternalServerError, "%v", err)
-		return
-	}
-	c.Header("Cache-Control", "no-store")
-	c.Header("Content-Security-Policy", "frame-ancestors 'self'")
-	c.Data(http.StatusOK, "text/html; charset=utf-8", out.Bytes())
+	}})
 }
 
 // handleSave [Route]: POST /layout-dev
