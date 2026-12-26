@@ -11,7 +11,7 @@
 <header>
 <h1>Layout</h1>
 <select id="page" aria-label="Page"></select>
-<button type="button" id="new">New page</button>
+<button type="button" id="new">Add or edit a page</button>
 <span class="set" role="group" aria-label="Screen"><button type="button" data-screen="1440">Desktop</button><button type="button" data-screen="820">Tablet</button><button type="button" data-screen="390">Phone</button></span>
 <span class="set" role="group" aria-label="Zoom"><button type="button" id="out" aria-label="Smaller">−</button><button type="button" id="fit" title="Fit in the window">100%</button><button type="button" id="in" aria-label="Bigger">+</button></span>
 <span class="set"><button type="button" id="undo" title="Ctrl+Z">Undo</button><button type="button" id="redo" title="Ctrl+Shift+Z">Redo</button></span>
@@ -54,9 +54,9 @@
 </form>
 </aside>
 <dialog id="ask" aria-labelledby="ask-title"><form method="dialog">
-<h2 id="ask-title">New page</h2>
+<h2 id="ask-title">Add or edit a page</h2>
 <label>Address <input name="path" list="paths" placeholder="/home" pattern="/[^:*?#\s]*" required autocomplete="off"></label><datalist id="paths"></datalist>
-<p>The address of a component keeps that component on the page, and you add others beside it.</p>
+<p>Choose a page of your app, like /, to put others beside it. Or write a new address.</p>
 <div class="row"><button type="submit" value="ok" class="main">Create</button><button type="submit" value="" formnovalidate>Cancel</button></div>
 </form></dialog>
 <script type="module">const data = {{.Data}};

@@ -56,7 +56,7 @@ err = layout.Init()
 | Size | drag a corner or side, or `Shift` + arrow keys; "Fit to content" for the height |
 | No scrolling in a card | "Grow with the content": cards below move down; off when you make the card lower |
 | Address with a value | click `/card/:id`, write the value, Add |
-| Put others beside a component | New page with the address of that component |
+| Put others beside a component | Add or edit a page, choose the address of that component; it keeps its size |
 | Remove | `Delete` |
 | Undo, redo, save | `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+S` |
 | Zoom | `Ctrl` + mouse wheel |

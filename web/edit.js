@@ -145,7 +145,7 @@ function draw() {
   const p = page(), stack = screen < small;
   $('page').replaceChildren(...Object.keys(doc.pages).sort().map(key => new Option(key + (touched.has(key) ? '' : ' (code)'), key, false, key === path)));
   $('page').disabled = !p; $('open').hidden = !p; $('open').href = path || '/'; $('drop').disabled = !p;
-  $('empty').hidden = !!p?.items.length; $('empty').textContent = p ? 'Drag a component here.' : 'Make a new page first.';
+  $('empty').hidden = !!p?.items.length; $('empty').textContent = p ? 'Drag a component here.' : 'Add or edit a page first.';
   $('sheet').hidden = $('grid').hidden = !p;
   drawTheme();
   if (!p) { $('card').hidden = true; return buttons(); }
@@ -207,7 +207,7 @@ function frame(card, i) {
     let inner; try { inner = view.contentDocument; } catch { return; }
     if (!inner?.documentElement || inner.URL === 'about:blank') return;
     const root = inner.documentElement, style = text => Object.assign(inner.createElement('style'), { textContent: text });
-    root.dataset.card = ''; root.inert = true;
+    root.dataset.card = ''; if (i.ui === 'self') root.dataset.own = ''; root.inert = true;
     view.look = style(allCSS()); view.extra = style(data.cardCSS + view.dataset.css);
     const app = inner.getElementById('nz-theme'); app ? app.after(view.look) : inner.head.prepend(view.look);
     inner.head.append(view.extra);
@@ -227,7 +227,7 @@ function natural(id, high, always) {
   if (!i || drag || screen < small && !always || !always && !plan && !(fresh.get(id) > Date.now())) return;
   const m = measure(), css = /^[\d.]+[a-z%]+$/.test(i.height || '') && i.height;
   if (css) { const probe = Object.assign(document.createElement('div'), { style: 'position:absolute;height:' + css }); document.body.append(probe); high = probe.offsetHeight; probe.remove(); }
-  else if ((i.height !== 'full' || !plan) && !always) high = Math.min(high, 900);
+  else if ((i.height !== 'full' || !plan) && !always && i.ui !== 'self') high = Math.min(high, 900);
   const rows = Math.max(2, Math.ceil((high + m.gap) / m.py));
   if (rows === i.rows) return;
   const clean = plan && content() === saved; // showing a page is not a change
@@ -241,7 +241,7 @@ function push(i) {
   for (const o of page().items) if (o !== i && o.col < i.col + i.width && i.col < o.col + o.width && o.row < i.row + i.rows && i.row < o.row + o.rows) { o.row = i.row + i.rows; push(o); }
 }
 function add(ui, spot) {
-  if (!page()) { say('Make a new page first.', 'bad'); return null; }
+  if (!page()) { say('Add or edit a page first.', 'bad'); return null; }
   if (ui === path) ui = 'self';
   if (ui === 'self' && page().items.some(i => i.ui === 'self')) { say('This component is already on the page.', 'bad'); return null; }
   const p = page(), i = { id: ++last, ui, width: Math.min(Math.max(1, Math.round(p.columns / 2)), p.columns), rows: 16, height: 'full', col: 1, row: Math.max(1, ...p.items.map(o => o.row + o.rows)), ...spot };
@@ -491,10 +491,10 @@ $('ask').addEventListener('close', () => {
   if (key in doc.pages) { return openAfter(key, 'This page is already here.'); }
   if (key === here) return say('This is the address of the editor.', 'bad');
   const own = data.components?.some(c => c.path === key);
-  doc.pages[key] = { columns: 12, rowHeight: '12px', items: own ? [{ id: ++last, ui: 'self', col: 1, row: 1, width: 12, rows: 16 }] : [] };
+  doc.pages[key] = { columns: 12, rowHeight: '12px', ...(own && { maxWidth: '100%' }), items: own ? [{ id: ++last, ui: 'self', col: 1, row: 1, width: 12, rows: 16, height: 'full' }] : [] };
   touched.add(key); at++; past.length = at; openPage(key);
   if (own) fresh.set(last, Date.now() + 3000);
-  say(own ? 'Make the component smaller, then add others beside it.' : '');
+  say(own ? 'This is the page as it is now. Add others below it, or make it smaller and add them beside it.' : '');
 });
 document.querySelectorAll('[data-screen]').forEach(b => b.onclick = () => { screen = +b.dataset.screen; draw(); fitZoom(); say(screen < small ? 'Small screens show the cards one below the other.' : ''); });
 $('in').onclick = () => setZoom(zoom * 1.25); $('out').onclick = () => setZoom(zoom / 1.25); $('fit').onclick = fitZoom;
