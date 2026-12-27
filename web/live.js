@@ -43,6 +43,7 @@ function listOf(area) {
 }
 const clean = p => Object.fromEntries(Object.entries(p).filter(([, v]) => v));
 function change(area, list, key = keyOf(area)) {
+  if (!doc) return;
   past.push(JSON.stringify(layout.parts)); future = [];
   layout.parts[key] = [...(every()[key] || []).filter(p => (p.in || '') !== area), ...list.map(clean)];
   if (!layout.parts[key].length) delete layout.parts[key];
@@ -180,6 +181,12 @@ function open() {
   // a page that sends the visitor to another one, like the login
   const now = new URL(doc.location.href);
   $('where').value = now.pathname + now.hash;
+  const found = pageOf(now.pathname);
+  if (!found) {
+    doc = null; nodes = []; $('tree').replaceChildren(); $('part').hidden = true; $('none').hidden = false;
+    return say('This address is not a page of the app, nothing can be changed here.', 'bad');
+  }
+  path = $('page').value = found;
   tool = doc.createElement('div'); tool.id = 'nz-tool'; tool.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;display:block';
   const root = tool.attachShadow({ mode: 'open' });
   root.innerHTML = '<style>div{position:fixed;box-sizing:border-box}#hover{border:1px dashed #1f7ae0}#pick{border:2px solid #1f7ae0}#pick b{position:absolute;left:-2px;bottom:100%;background:#1f7ae0;color:#fff;font:600 12px/1.6 sans-serif;padding:0 6px;white-space:nowrap}#pick.in b{bottom:auto;top:0}#line{background:#e0551f}i{position:absolute;right:-7px;top:50%;width:12px;height:36px;margin-top:-18px;background:#1f7ae0;border:2px solid #fff;cursor:ew-resize;pointer-events:auto}[hidden]{display:none}</style><div id="hover" hidden></div><div id="pick" hidden><b></b><i></i></div><div id="line" hidden></div>';
@@ -259,9 +266,16 @@ function show(address) {
   if (url.origin !== location.origin) return say('Only pages of this app.', 'bad');
   $('open').href = url.pathname + url.search + url.hash;
   url.searchParams.set(DATA.edit, Date.now()); // another value: a page with the same address loads again
+  doc = null; // no changes until the new page is here
   $('view').src = url;
 }
 const pages = [...new Set(DATA.components.map(c => c.path))].sort();
+// pageOf: "/p/lamp" -> "/p/:slug", the exact address first, like the router.
+const order = p => p.replaceAll(':', '\0');
+function pageOf(address) {
+  const fits = p => new RegExp('^' + p.split('/').map(s => s[0] === ':' ? '[^/]+' : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('/') + '$').test(address);
+  return pages.includes(address) ? address : pages.filter(fits).sort((a, b) => order(a) < order(b) ? 1 : -1)[0];
+}
 $('page').replaceChildren(...pages.map(p => new Option(p, p)));
 $('page').onchange = () => { path = $('page').value; localStorage.nzLayoutPage = path; $('where').value = path; path.includes(':') ? (say('Write a real address in the box beside it and press Enter.', 'bad'), $('where').focus()) : show(path); };
 $('where').onkeydown = event => { if (event.key === 'Enter') show($('where').value); };
