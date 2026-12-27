@@ -3,6 +3,7 @@ module github.com/SORNISITH/layout-module-app
 go 1.27.5
 
 require (
+	github.com/SORNISITH/kit v0.2.0
 	github.com/SORNISITH/layout-ui v0.4.0
 	github.com/SORNISITH/theme-ui v0.3.0
 	github.com/gin-gonic/gin v1.12.0
@@ -43,3 +44,5 @@ require (
 replace github.com/SORNISITH/layout-ui => ../layout-ui
 
 replace github.com/SORNISITH/theme-ui => ../theme-ui
+
+replace github.com/SORNISITH/kit => ../kit
