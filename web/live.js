@@ -53,11 +53,13 @@ const edit = (name, fields) => { const n = node(name); change(n.area, listOf(n.a
 
 /* rows of the content: widths fill 12 columns from left to right */
 const rest = list => COLUMNS - list.filter(p => p.side && !p.hide).reduce((n, p) => n + (p.width || 2), 0);
-function rows(list) {
-  const out = [], most = rest(list); let left = 0;
+// field: the width that belongs to the screen that is shown now.
+const field = () => { const w = doc.defaultView.innerWidth; return w < 600 ? 'phone' : w < 960 ? 'tablet' : 'width'; };
+function rows(list, key = 'width') {
+  const wide = key === 'width', out = [], most = wide ? rest(list) : COLUMNS; let left = 0;
   for (const p of list) {
-    if (p.side || p.hide) continue;
-    const w = Math.min(p.width || most, most);
+    if (wide && p.side || p.hide) continue;
+    const w = Math.min(p[key] || most, most);
     if (w > left) { out.push([]); left = most; }
     out.at(-1).push(p); left -= w;
   }
@@ -76,7 +78,7 @@ function moveContent(name, target, where) {
 }
 function moveIn(area, name, target, after) {
   const list = listOf(area), item = list.find(p => id(p) === name), others = list.filter(p => p !== item);
-  delete item.side; if (!area) delete item.width;
+  if (area !== CONTENT) delete item.side; if (!area) delete item.width;
   others.splice(others.findIndex(p => id(p) === target) + after, 0, item);
   change(area, others);
 }
@@ -92,11 +94,12 @@ function step(name, by) {
   [list[at], list[to]] = [list[to], list[at]];
   change(area, list);
 }
-function setWidth(name, width) {
-  const { area } = node(name), list = listOf(area), item = list.find(p => id(p) === name), most = rest(list), row = !item.side && area === CONTENT && rows(list).find(r => r.includes(item));
-  item.width = Math.max(1, Math.min(width, item.side ? 9 : most));
-  const next = row && row[row.indexOf(item) + 1], used = row && row.reduce((n, p) => n + (p === next ? 0 : p.width || most), 0);
-  if (next && most - used > 0) next.width = most - used;
+function setWidth(name, width, key = field()) {
+  const { area } = node(name), list = listOf(area), item = list.find(p => id(p) === name), side = key === 'width' && item.side, most = key === 'width' ? rest(list) : COLUMNS, row = !side && area === CONTENT && rows(list, key).find(r => r.includes(item));
+  item[key] = Math.max(1, Math.min(width || most, side ? 9 : most));
+  const next = row && row[row.indexOf(item) + 1], used = row && row.reduce((n, p) => n + (p === next ? 0 : p[key] || most), 0);
+  if (next && most - used > 0) next[key] = most - used;
+  for (const p of [item, next]) if (p && p[key] === COLUMNS) delete p[key];
   change(area, list);
 }
 
@@ -144,9 +147,10 @@ function draw() {
   const { area } = node(picked), p = listOf(area).find(p => id(p) === picked), wide = area === CONTENT || p.side;
   $('name').textContent = pretty(picked);
   $('l_side').hidden = area && area !== CONTENT || picked === CONTENT; form.side.value = p.side || '';
+  $('l_small').hidden = area !== CONTENT; for (const key of ['tablet', 'phone']) form[key].value = p[key] || COLUMNS;
   $('l_width').hidden = !wide || picked === CONTENT; form.width.value = p.width || (p.side ? 2 : rest(listOf(area)));
   $('l_push').hidden = !area || area === CONTENT; form.push.checked = !!p.push;
-  $('l_height').hidden = !p.ui; form.height.value = p.height || '';
+  $('l_height').hidden = area !== CONTENT; form.height.value = p.height || '';
   $('l_only').hidden = area === CONTENT; form.only.checked = keyOf(area) === path;
   $('hide').textContent = p.ui ? 'Remove' : p.hide ? 'Show' : 'Hide'; $('hide').hidden = picked === CONTENT;
   $('reset').disabled = !(layout.parts[keyOf(area)] || []).some(p => (p.in || '') === area);
@@ -168,9 +172,10 @@ function target(name, x, y) {
   if (!to) return null;
   const { r, n } = to, flat = others.length > 1 && others.some(o => o !== n && Math.abs(o.e.getBoundingClientRect().top + o.e.getBoundingClientRect().height / 2 - r.top - r.height / 2) < r.height / 2);
   if (area === CONTENT) {
+    const small = field() !== 'width'; // only the order, the sizes of the desktop stay
     const part = (x - r.left) / r.width, low = y > r.top + r.height / 2, where = width >= 960 && part < .22 ? 'left' : width >= 960 && part > .78 ? 'right' : low ? 'below' : 'above';
     const line = { left: [r.left - 5, r.top, 4, r.height], right: [r.right + 1, r.top, 4, r.height], above: [r.left, r.top - 5, r.width, 4], below: [r.left, r.bottom + 1, r.width, 4] }[where];
-    return { line, go: () => moveContent(name, n.name, where) };
+    return { line, go: () => small ? moveIn(area, name, n.name, +low) : moveContent(name, n.name, where) };
   }
   const after = area && flat ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
   return { line: area && flat ? [after ? r.right + 1 : r.left - 5, r.top, 4, r.height] : [r.left, after ? r.bottom - 4 : r.top, r.width, 4], go: () => moveIn(area, name, n.name, +after) };
@@ -198,7 +203,7 @@ function open() {
     if (doc !== $('view').contentDocument || !tool.isConnected) return;
     place(get('hover'), hover && hover.name !== picked ? hover : null);
     const n = picked && node(picked), r = place(get('pick'), n);
-    if (r) { root.querySelector('b').textContent = pretty(picked); get('pick').className = r.top < 22 ? 'in' : ''; const p = listOf(n.area).find(p => id(p) === picked); root.querySelector('i').hidden = !(n.area === CONTENT || p?.side === 'left') || p?.side === 'right' || doc.documentElement.clientWidth < 960; }
+    if (r) { root.querySelector('b').textContent = pretty(picked); get('pick').className = r.top < 22 ? 'in' : ''; const p = listOf(n.area).find(p => id(p) === picked); root.querySelector('i').hidden = field() === 'width' ? !(n.area === CONTENT || p?.side === 'left') || p?.side === 'right' : n.area !== CONTENT; }
     requestAnimationFrame(paint);
   };
   const stop = event => { event.preventDefault(); event.stopImmediatePropagation(); };
@@ -219,7 +224,7 @@ function open() {
     if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
     drag.moved = true;
     if (drag.size) {
-      const n = node(drag.name), box = n.area === CONTENT ? up(n.e) : doc.body, s = getComputedStyle(box), column = (box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) / COLUMNS, left = n.e.getBoundingClientRect().left;
+      const n = node(drag.name), box = n.area === CONTENT ? node(CONTENT).e : doc.body, s = getComputedStyle(box), column = (box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) / COLUMNS, left = n.e.getBoundingClientRect().left;
       drag.width = Math.max(1, Math.min(COLUMNS, Math.round((event.clientX - left) / column)));
       const r = n.e.getBoundingClientRect(); put(get('line'), left + drag.width * column, r.top, 4, r.height);
       return;
@@ -247,7 +252,7 @@ function keys(event) {
   const by = { arrowleft: -1, arrowup: -1, arrowright: 1, arrowdown: 1 }[key];
   if (!by || picked === CONTENT || event.target.closest?.('#tree') && !event.shiftKey && !event.altKey) return;
   event.preventDefault();
-  if (event.shiftKey) { if (!$('l_width').hidden) setWidth(picked, +form.width.value + by); } else step(picked, by);
+  if (event.shiftKey) { if (field() === 'width' ? !$('l_width').hidden : !$('l_small').hidden) setWidth(picked, +form[field()].value + by); } else step(picked, by);
 }
 function back(forward) {
   const from = forward ? future : past, to = forward ? past : future;
@@ -288,7 +293,7 @@ $('find').oninput = () => {
   $('list').replaceChildren(...found.map(c => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.path; b.title = c.module; b.onclick = () => { const list = listOf(CONTENT); if (list.some(p => id(p) === c.path)) return pick(c.path); list.push({ ui: c.path, in: CONTENT }); picked = null; change(CONTENT, list); }; return b; }));
 };
 form.side.onchange = () => toSide(picked, form.side.value);
-form.width.onchange = () => setWidth(picked, +form.width.value);
+for (const key of ['width', 'tablet', 'phone']) form[key].onchange = () => setWidth(picked, +form[key].value, key);
 form.push.onchange = () => edit(picked, { push: form.push.checked });
 form.height.onchange = () => edit(picked, { height: form.height.value.trim() });
 form.only.onchange = () => {

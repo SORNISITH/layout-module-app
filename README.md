@@ -55,7 +55,9 @@ err = layout.Init()
 | Two beside each other | drop it on the left or right edge of a block |
 | Navigation at the side | drag it to the left or right edge of the page |
 | Inside the navigation | double-click, then drag the logo, search, cart ... |
-| Width | drag the blue handle, or `Shift` + arrow keys |
+| Width | drag the blue handle, `Shift` + arrow keys, or write 1 to 12 |
+| Width on a tablet or phone | press Tablet or Phone, then the same; without it blocks are full width |
+| Height | write `20rem`: at least this high |
 | Earlier, later | arrow keys |
 | Hide, show | `Delete`, or the button |
 | Page of another module | click it in "Add from other pages" |
