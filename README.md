@@ -54,6 +54,7 @@ err = layout.Init()
 | Move | drag it; a line shows where it goes |
 | Two beside each other | drop it on the left or right edge of a block |
 | Navigation at the side | drag it to the left or right edge of the page |
+| Menu that is already at the side | drag it to the other side, pull the handle for its width; only this page changes |
 | Inside the navigation | double-click, then drag the logo, search, cart ... |
 | Width | drag the blue handle, `Shift` + arrow keys, or write 1 to 12 |
 | Width on a tablet or phone | press Tablet or Phone, then the same; without it blocks are full width |

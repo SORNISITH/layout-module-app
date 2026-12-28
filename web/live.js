@@ -82,10 +82,19 @@ function moveIn(area, name, target, after) {
   others.splice(others.findIndex(p => id(p) === target) + after, 0, item);
   change(area, others);
 }
+// beside: "left" or "right" for a bar that its module puts beside the content, without a place in the layout.
+function beside(n) {
+  const main = node(CONTENT);
+  if (n.area || n.name === CONTENT || !main || !seen(main) || !seen(n) || field() !== 'width') return '';
+  const r = n.e.getBoundingClientRect(), c = main.e.getBoundingClientRect();
+  return r.right <= c.left + 1 ? 'left' : r.left >= c.right - 1 ? 'right' : '';
+}
+// barKey: such a bar belongs to this page only, other pages can have a bar on top.
+const barKey = (n, item) => !item.side && beside(n) ? path : keyOf(n.area);
 function toSide(name, side) {
-  const { area } = node(name), list = listOf(area);
+  const { area } = node(name), list = listOf(area), key = barKey(node(name), list.find(p => id(p) === name));
   for (const p of list) if (id(p) === name) { p.side = side; if (side) p.width = Math.min(p.width || 2, 6); else delete p.width; } else if (side && p.side === side) { delete p.side; delete p.width; }
-  change(area, list);
+  change(area, list, key);
 }
 // step: one place earlier or later, for the buttons and the keys.
 function step(name, by) {
@@ -95,12 +104,12 @@ function step(name, by) {
   change(area, list);
 }
 function setWidth(name, width, key = field()) {
-  const { area } = node(name), list = listOf(area), item = list.find(p => id(p) === name), side = key === 'width' && item.side, most = key === 'width' ? rest(list) : COLUMNS, row = !side && area === CONTENT && rows(list, key).find(r => r.includes(item));
+  const { area } = node(name), list = listOf(area), item = list.find(p => id(p) === name), to = barKey(node(name), item), side = key === 'width' && (item.side ||= beside(node(name))), most = key === 'width' ? rest(list) : COLUMNS, row = !side && area === CONTENT && rows(list, key).find(r => r.includes(item));
   item[key] = Math.max(1, Math.min(width || most, side ? 9 : most));
   const next = row && row[row.indexOf(item) + 1], used = row && row.reduce((n, p) => n + (p === next ? 0 : p[key] || most), 0);
   if (next && most - used > 0) next[key] = most - used;
   for (const p of [item, next]) if (p && p[key] === COLUMNS) delete p[key];
-  change(area, list);
+  change(area, list, to);
 }
 
 /* show it */
@@ -144,11 +153,11 @@ function draw() {
   if (picked && !node(picked)) picked = null;
   $('part').hidden = !picked; $('none').hidden = !!picked;
   if (!picked) return;
-  const { area } = node(picked), p = listOf(area).find(p => id(p) === picked), wide = area === CONTENT || p.side;
+  const { area } = node(picked), p = listOf(area).find(p => id(p) === picked), bar = p.side || beside(node(picked)), wide = area === CONTENT || bar;
   $('name').textContent = pretty(picked);
-  $('l_side').hidden = area && area !== CONTENT || picked === CONTENT; form.side.value = p.side || '';
+  $('l_side').hidden = area && area !== CONTENT || picked === CONTENT; form.side.value = bar;
   $('l_small').hidden = area !== CONTENT; for (const key of ['tablet', 'phone']) form[key].value = p[key] || COLUMNS;
-  $('l_width').hidden = !wide || picked === CONTENT; form.width.value = p.width || (p.side ? 2 : rest(listOf(area)));
+  $('l_width').hidden = !wide || picked === CONTENT; form.width.value = p.width || (p.side ? 2 : bar ? Math.round(node(picked).e.offsetWidth / doc.body.clientWidth * COLUMNS) : rest(listOf(area)));
   $('l_push').hidden = !area || area === CONTENT; form.push.checked = !!p.push;
   $('l_height').hidden = area !== CONTENT; form.height.value = p.height || '';
   $('l_only').hidden = area === CONTENT; form.only.checked = keyOf(area) === path;
@@ -203,7 +212,7 @@ function open() {
     if (doc !== $('view').contentDocument || !tool.isConnected) return;
     place(get('hover'), hover && hover.name !== picked ? hover : null);
     const n = picked && node(picked), r = place(get('pick'), n);
-    if (r) { root.querySelector('b').textContent = pretty(picked); get('pick').className = r.top < 22 ? 'in' : ''; const p = listOf(n.area).find(p => id(p) === picked); root.querySelector('i').hidden = field() === 'width' ? !(n.area === CONTENT || p?.side === 'left') || p?.side === 'right' : n.area !== CONTENT; }
+    if (r) { root.querySelector('b').textContent = pretty(picked); get('pick').className = r.top < 22 ? 'in' : ''; const p = listOf(n.area).find(p => id(p) === picked); root.querySelector('i').hidden = field() === 'width' ? !(n.area === CONTENT || (p?.side || beside(n)) === 'left') || p?.side === 'right' : n.area !== CONTENT; }
     requestAnimationFrame(paint);
   };
   const stop = event => { event.preventDefault(); event.stopImmediatePropagation(); };
