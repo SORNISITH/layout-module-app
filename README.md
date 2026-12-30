@@ -1,5 +1,7 @@
 # layout-module-app: Drag and drop layout editor for Go
 
+**[Example](https://sornisith.github.io/example/layout-module-app)**
+
 Opens on `/layout-dev` while you build your app. It shows the real page, and you move its parts with the mouse: navigation, blocks, footer, and pages of other modules. New pages from cards and the theme are on `/layout-dev/cards`. Save writes `layout.config`, and the normal app shows it with `layout-ui`.
 
 ![layout-module-app](screenshot.png)
