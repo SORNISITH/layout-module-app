@@ -1,7 +1,7 @@
 github.com/SORNISITH/kit v0.2.0 h1:9kylh7FnEl5xidJQH5qBzN/46IiaGCkeeKbmhZ1+MKM=
 github.com/SORNISITH/kit v0.2.0/go.mod h1:UgiZvg4XqvvliAgwGuzmMDu3xbmw9V/eizJyLYG305s=
-github.com/SORNISITH/layout-ui v0.4.0 h1:eguF6NKIPxwqOKiUnmSf06Xz8m1Kzxop3m68rbA34WE=
-github.com/SORNISITH/layout-ui v0.4.0/go.mod h1:1DFm7W3bPm8M0eHF/JSK9aQ36xRs7AnXUR/ptbi9QVA=
+github.com/SORNISITH/layout-ui v0.5.0 h1:hS1MnDkx4aCZM0ZWdZiAXmkVuzTEVXOQAx+Sk3ULNR0=
+github.com/SORNISITH/layout-ui v0.5.0/go.mod h1:1DFm7W3bPm8M0eHF/JSK9aQ36xRs7AnXUR/ptbi9QVA=
 github.com/SORNISITH/theme-ui v0.3.0 h1:gunCGS8VcNgEZ/VKs1t3p+CTRW+0lQuL9yCAYDxbTAo=
 github.com/SORNISITH/theme-ui v0.3.0/go.mod h1:GgapX78NH5zBhH3c02I5LugyZunXxAb2IAs/Tai2MJw=
 github.com/bytedance/gopkg v0.1.3 h1:TPBSwH8RsouGCBcMBktLt1AymVo2TVsBVCY4b6TnZ/M=
